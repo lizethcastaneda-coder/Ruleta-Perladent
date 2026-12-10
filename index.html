@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ruleta PerlaDent</title>
+<meta name="claude:search" content="Ruleta de PerlaDent amb els números de l’1 al 28. Cada tirada treu un número que encara no ha sortit. Disseny en blanc perla i verd aigua amb perles decoratives.">
+<style>
+:root{--bg:#fbfaf7;--ink:#17496b;--blue:#2f7fb5;--aqua:#8fd3c8;--coral:#f29c8f;--card:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f2433;--ink:#e8f4f6;--card:#173347;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f2433;--ink:#e8f4f6;--card:#173347;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 15% 0,#8fd3c855,transparent 55%),radial-gradient(circle at 100% 100%,#2f7fb540,transparent 55%),var(--bg);color:var(--ink);font-family:Quicksand,"Trebuchet MS",sans-serif;text-align:center;padding:20px 16px}
+h1{margin:0;font-size:2rem}p{margin:4px 0 16px}
+.wrap{position:relative;width:min(92vw,440px);margin:0 auto}
+#wheel{width:100%;display:block;transition:transform 4.5s cubic-bezier(.12,.7,.1,1)}
+.pointer{position:absolute;top:-6px;left:50%;transform:translateX(-50%);border:14px solid transparent;border-top:28px solid var(--coral);z-index:2}
+.pearl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:30%;aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;font:700 1.5rem inherit;font-family:inherit;color:#17496b;background:radial-gradient(circle at 32% 28%,#fff 0 12%,#f1f6f6 45%,#bfdcdc);box-shadow:0 6px 18px #17496b55}
+.pearl:disabled{cursor:default}
+button:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+#result{font-size:1.6rem;font-weight:700;min-height:2.2rem;margin:16px 0 4px}
+#list{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:440px;margin:12px auto;padding:0;list-style:none}
+#list li{width:36px;height:36px;line-height:36px;border-radius:50%;background:var(--card);box-shadow:0 2px 6px #17496b30;font-weight:700}
+#reset{background:none;border:2px solid var(--blue);color:var(--ink);border-radius:99px;padding:8px 20px;font:inherit;cursor:pointer}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<h1>PerlaDent</h1>
+<p id="left"></p>
+<div class="wrap">
+  <div class="pointer" aria-hidden="true"></div>
+  <svg id="wheel" viewBox="-102 -102 204 204" aria-hidden="true"></svg>
+  <button class="pearl" id="spin">Gira</button>
+</div>
+<div id="result" aria-live="polite"></div>
+<ul id="list" aria-label="Números que ja han sortit"></ul>
+<button id="reset">Torna a començar</button>
+<script>
+const N=28,STEP=360/N,KEY='perladent-ruleta',$=id=>document.getElementById(id);
+let used=[],angle=0,busy=false,confirming=false,timer;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))used=[...new Set(s)].filter(n=>Number.isInteger(n)&&n>=1&&n<=N)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(used))}catch(e){}};
+const pt=(a,r)=>[r*Math.sin(a*Math.PI/180),-r*Math.cos(a*Math.PI/180)];
+function draw(hide){
+  let h='<circle r="101" fill="#17496b"/>';
+  const shown=used.filter(n=>n!==hide);
+  for(let i=0;i<N;i++){
+    const n=i+1,off=shown.includes(n),[x1,y1]=pt(i*STEP,97),[x2,y2]=pt((i+1)*STEP,97),m=(i+.5)*STEP,[tx,ty]=pt(m,83);
+    const fill=off?'#c9d1d4':['#8fd3c8','#fbfaf7','#7fb8dc','#fbfaf7'][i%4];
+    h+=`<path d="M0 0L${x1} ${y1}A97 97 0 0 1 ${x2} ${y2}Z" fill="${fill}"/><text x="${tx}" y="${ty}" transform="rotate(${m} ${tx} ${ty})" text-anchor="middle" dominant-baseline="central" font-size="9" font-weight="700" fill="${off?'#7d8a90':'#17496b'}">${n}</text>`;
+  }
+  for(let i=0;i<N;i++){const[x,y]=pt(i*STEP,99);h+=`<circle cx="${x}" cy="${y}" r="1.8" fill="#fff"/>`}
+  $('wheel').innerHTML=h;
+  $('left').textContent=`Queden ${N-shown.length} números de ${N}`;
+  $('list').innerHTML=shown.map(n=>`<li>${n}</li>`).join('');
+  $('spin').disabled=busy||used.length===N;
+  $('spin').textContent=!busy&&used.length===N?'Fi':'Gira';
+}
+function rand(max){const a=new Uint32Array(1),lim=Math.floor(4294967296/max)*max;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%max}
+$('spin').onclick=()=>{
+  const free=[];for(let n=1;n<=N;n++)if(!used.includes(n))free.push(n);
+  if(busy||!free.length)return;
+  const n=free[rand(free.length)];
+  busy=true;used.push(n);save();draw(n);$('result').textContent='…';
+  const target=360-(n-.5)*STEP;
+  angle+=1800+((target-angle%360)+360)%360;
+  $('wheel').style.transform=`rotate(${angle}deg)`;
+  timer=setTimeout(()=>{busy=false;draw();$('result').textContent=used.length===N?`Número ${n}. Ja han sortit tots!`:`Número ${n}!`},4600);
+};
+$('reset').onclick=()=>{
+  const b=$('reset');
+  if(!confirming){confirming=true;b.textContent='Prem un altre cop per esborrar';setTimeout(()=>{confirming=false;b.textContent='Torna a començar'},3000);return}
+  clearTimeout(timer);confirming=false;busy=false;used=[];save();b.textContent='Torna a començar';$('result').textContent='';draw();
+};
+draw();
+</script>
+</body>
+</html>
